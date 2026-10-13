@@ -1,0 +1,50 @@
+services:
+  postgres-salas:
+    image: postgres:17
+    container_name: postgreSQLsalas
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sala_service
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: laussj2433
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_salas_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d sala_service"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - mucard-network
+
+  sala-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sala-service:latest
+    container_name: sala-service
+    restart: unless-stopped
+    depends_on:
+      postgres-salas:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-salas:5432/sala_service
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: laussj2433
+      SPRING_APPLICATION_NAME: salas-service
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    ports:
+      - "8082:8082"
+    networks:
+      - mucard-network
+
+volumes:
+  postgres_salas_data:
+
+networks:
+  mucard-network:
+    external: true
+    name: mucard-network
