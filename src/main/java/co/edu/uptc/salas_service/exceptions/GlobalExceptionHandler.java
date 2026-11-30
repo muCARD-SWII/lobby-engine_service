@@ -29,9 +29,9 @@ public class GlobalExceptionHandler {
         return construir(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
-    @ExceptionHandler(JuegoNoDisponibleException.class)
-    public ResponseEntity<ErrorRespuestaDTO> juegoNoDisponible(JuegoNoDisponibleException ex) {
-        return construir(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    @ExceptionHandler(MotorJuegoException.class)
+    public ResponseEntity<ErrorRespuestaDTO> motorJuego(MotorJuegoException ex) {
+        return construir(ex.getStatus(), ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

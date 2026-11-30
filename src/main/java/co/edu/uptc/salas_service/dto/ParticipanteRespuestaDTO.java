@@ -6,6 +6,7 @@ import java.util.UUID;
 
 public record ParticipanteRespuestaDTO(
     UUID usuarioId,
+    String apodo,
     boolean listo,
     LocalDateTime fechaIngreso
 ) {

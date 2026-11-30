@@ -18,7 +18,7 @@ services:
       retries: 5
       start_period: 30s
     networks:
-      - mucard-network
+      - mucard-net
 
   sala-service:
     build:
@@ -36,20 +36,24 @@ services:
       SPRING_DATASOURCE_PASSWORD: laussj2433
       SPRING_APPLICATION_NAME: salas-service
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      # Game Engine corriendo en el host (uvicorn --port 8000). En otra red: http://game-engine:8000
+      # Game Engine: por defecto el que corre en tu máquina (uvicorn en el puerto 8000)
       GAME_ENGINE_URL: ${GAME_ENGINE_URL:-http://host.docker.internal:8000}
       GAME_ENGINE_INTERNAL_KEY: ${GAME_ENGINE_INTERNAL_KEY:-}
+      # Kafka (eventos de partida del Game Engine). Desde un contenedor se usa el listener
+      # interno "kafka:9092", así que este servicio debe estar en la misma red que Kafka.
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
       - "8082:8082"
     networks:
-      - mucard-network
+      - mucard-net
 
 volumes:
   postgres_salas_data:
 
 networks:
-  mucard-network:
+  mucard-net:
     external: true
-    name: mucard-network
+    # Misma red que crea el docker-compose de infraestructura (game-engine): ahí está Kafka (kafka:9092).
+    name: mucard-net
