@@ -125,4 +125,45 @@ class SalaServiceTest {
             .isInstanceOf(ReglaNegocioException.class)
             .hasMessage("Para el modo SIXSEVEN la capacidad debe estar entre 2 y 4");
     }
+
+    @Test
+    void finalizarPartidaPasaLaSalaEnCursoAFinalizada() {
+        Sala sala = salaListaParaIniciar();
+        sala.setEstado(EstadoSala.EN_CURSO);
+
+        service.finalizarPartida(salaId);
+        service.finalizarPartida(salaId); // evento repetido: no cambia nada
+
+        assertThat(sala.getEstado()).isEqualTo(EstadoSala.FINALIZADA);
+    }
+
+    @Test
+    void finalizarPartidaNoTocaUnaSalaQueNoEstaEnCurso() {
+        Sala sala = salaListaParaIniciar();
+
+        service.finalizarPartida(salaId);
+
+        assertThat(sala.getEstado()).isEqualTo(EstadoSala.ESPERANDO);
+    }
+
+    @Test
+    void liberarJugadorLoQuitaDeLaSalaEnCurso() {
+        Sala sala = salaListaParaIniciar();
+        sala.setEstado(EstadoSala.EN_CURSO);
+
+        service.liberarJugador(salaId, invitado);
+        service.liberarJugador(salaId, invitado); // evento repetido: no cambia nada
+
+        assertThat(sala.getParticipantes()).extracting(ParticipanteSala::getUsuarioId).containsExactly(creador);
+        assertThat(sala.getEstado()).isEqualTo(EstadoSala.EN_CURSO);
+    }
+
+    @Test
+    void liberarJugadorNoHaceNadaSiLaSalaNoEstaEnCurso() {
+        Sala sala = salaListaParaIniciar();
+
+        service.liberarJugador(salaId, invitado);
+
+        assertThat(sala.getParticipantes()).hasSize(2);
+    }
 }

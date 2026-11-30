@@ -154,6 +154,36 @@ public class SalaService {
         }
     }
 
+    /**
+     * La partida terminó en el Game Engine (evento GameFinished): la sala pasa a FINALIZADA
+     * y sus jugadores quedan libres para crear o unirse a otra sala.
+     * Idempotente: si la sala no existe o no está EN_CURSO, no hace nada.
+     */
+    @Transactional
+    public void finalizarPartida(UUID salaId) {
+        salaRepository.findById(salaId).ifPresent(sala -> {
+            if (sala.getEstado() == EstadoSala.EN_CURSO) {
+                sala.setEstado(EstadoSala.FINALIZADA);
+            }
+        });
+    }
+
+    /**
+     * Un jugador salió de una partida en curso (abandonó o fue eliminado): se quita de la sala
+     * para que pueda entrar a otra sin esperar a que terminen los demás.
+     * Idempotente: si la sala no está EN_CURSO o el jugador ya no está, no hace nada.
+     */
+    @Transactional
+    public void liberarJugador(UUID salaId, UUID usuarioId) {
+        salaRepository.findById(salaId).ifPresent(sala -> {
+            if (sala.getEstado() != EstadoSala.EN_CURSO) return;
+            sala.getParticipantes().stream()
+                .filter(p -> p.getUsuarioId().equals(usuarioId))
+                .findFirst()
+                .ifPresent(sala::eliminarParticipante);   // orphanRemoval lo borra de la BD
+        });
+    }
+
     // ---------- métodos privados ----------
 
     /** Datos de la partida para el Game Engine: jugadores en orden de llegada (el creador abre). */

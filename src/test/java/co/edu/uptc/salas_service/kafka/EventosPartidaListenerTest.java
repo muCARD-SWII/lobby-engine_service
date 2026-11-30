@@ -1,0 +1,76 @@
+package co.edu.uptc.salas_service.kafka;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import co.edu.uptc.salas_service.service.SalaService;
+import tools.jackson.databind.json.JsonMapper;
+
+class EventosPartidaListenerTest {
+
+    private final UUID salaId = UUID.randomUUID();
+    private final UUID jugador = UUID.randomUUID();
+
+    private SalaService salaService;
+    private EventosPartidaListener listener;
+
+    @BeforeEach
+    void setUp() {
+        salaService = mock(SalaService.class);
+        listener = new EventosPartidaListener(salaService, JsonMapper.builder().build());
+    }
+
+    private String evento(String tipo, String payload) {
+        return """
+            {"eventId":"%s:12","type":"%s","version":1,"gameId":"%s","mode":"STOP99",
+             "sequence":12,"occurredAt":"2026-11-30T10:00:00Z","payload":%s}
+            """.formatted(salaId, tipo, salaId, payload);
+    }
+
+    @Test
+    void gameFinishedFinalizaLaSala() {
+        listener.alRecibir(evento("GameFinished", """
+            {"winnerId":"%s","endReason":"NORMAL","results":[{"playerId":"%s","position":1,"score":null}]}
+            """.formatted(jugador, jugador)));
+
+        verify(salaService).finalizarPartida(salaId);
+    }
+
+    @Test
+    void playerAbandonedLiberaAlJugador() {
+        listener.alRecibir(evento("PlayerAbandoned", "{\"playerId\":\"%s\"}".formatted(jugador)));
+
+        verify(salaService).liberarJugador(salaId, jugador);
+    }
+
+    @Test
+    void playerEliminatedLiberaAlJugador() {
+        listener.alRecibir(evento("PlayerEliminated", "{\"playerId\":\"%s\",\"reason\":\"OVER_99\"}".formatted(jugador)));
+
+        verify(salaService).liberarJugador(salaId, jugador);
+    }
+
+    @Test
+    void ignoraEventosQueNoLeInteresanAlLobby() {
+        listener.alRecibir(evento("GameStarted", "{\"players\":[]}"));
+        listener.alRecibir(evento("EventoNuevo", "{}"));
+
+        verifyNoInteractions(salaService);
+    }
+
+    @Test
+    void ignoraMensajesMalFormadosOPartidasQueNoSonSalas() {
+        listener.alRecibir("esto no es json");
+        listener.alRecibir("""
+            {"eventId":"g1:3","type":"GameFinished","gameId":"g1","payload":{"winnerId":"p1"}}
+            """);
+
+        verifyNoInteractions(salaService);
+    }
+}
