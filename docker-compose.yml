@@ -55,4 +55,5 @@ volumes:
 networks:
   mucard-network:
     external: true
-    name: mucard-network
+    # Misma red que crea el docker-compose de infraestructura (game-engine): ahí está Kafka (kafka:9092).
+    name: mucard-net
