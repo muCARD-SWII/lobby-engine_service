@@ -2,6 +2,7 @@ package co.edu.uptc.salas_service.service;
 
 
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -9,6 +10,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import co.edu.uptc.salas_service.client.CrearPartidaRequest;
+import co.edu.uptc.salas_service.client.GameEngineClient;
 import co.edu.uptc.salas_service.dto.*;
 import co.edu.uptc.salas_service.enums.EstadoSala;
 import co.edu.uptc.salas_service.enums.ModoJuego;
@@ -30,14 +33,17 @@ public class SalaService {
     private final SalaRepository salaRepository;
     private final ParticipanteRepository participanteRepository;
     private final SalaMapper salaMapper;
+    private final GameEngineClient gameEngineClient;
     private final SecureRandom random = new SecureRandom();
 
     public SalaService(SalaRepository salaRepository,
                        ParticipanteRepository participanteRepository,
-                       SalaMapper salaMapper) {
+                       SalaMapper salaMapper,
+                       GameEngineClient gameEngineClient) {
         this.salaRepository = salaRepository;
         this.participanteRepository = participanteRepository;
         this.salaMapper = salaMapper;
+        this.gameEngineClient = gameEngineClient;
     }
 
     @Transactional
@@ -50,6 +56,7 @@ public class SalaService {
 
         ParticipanteSala creador = new ParticipanteSala();
         creador.setUsuarioId(dto.getCreadorId());
+        creador.setApodo(limpiarApodo(dto.getApodo()));
         creador.setListo(true);                       // el creador entra listo
         sala.agregarParticipante(creador);
 
@@ -69,6 +76,7 @@ public class SalaService {
 
         ParticipanteSala participante = new ParticipanteSala();
         participante.setUsuarioId(dto.getUsuarioId());
+        participante.setApodo(limpiarApodo(dto.getApodo()));
         sala.agregarParticipante(participante);
 
         return salaMapper.toResponseDTO(salaRepository.save(sala));
@@ -114,12 +122,12 @@ public class SalaService {
         if (sala.getParticipantes().stream().anyMatch(p -> !p.isListo()))
             throw new ReglaNegocioException("Todos los jugadores deben estar listos");
 
+        // Se crea la partida en el Game Engine ANTES de cambiar el estado: si el motor la
+        // rechaza o no responde, se lanza la excepción y la sala sigue en ESPERANDO.
+        // El gameId de la partida es el id de la sala.
+        gameEngineClient.crearPartida(construirPartida(sala));
+
         sala.setEstado(EstadoSala.EN_CURSO);
-
-        // TODO: cuando exista el microservicio de juego, invocarlo POR NOMBRE DE EUREKA
-        // (inyecta RestTemplate en el constructor):
-        // restTemplate.postForObject("http://JUEGO-SERVICE/juego/crearPartida", payload, Void.class);
-
         return salaMapper.toResponseDTO(sala);
     }
 
@@ -148,6 +156,25 @@ public class SalaService {
 
     // ---------- métodos privados ----------
 
+    /** Datos de la partida para el Game Engine: jugadores en orden de llegada (el creador abre). */
+    private CrearPartidaRequest construirPartida(Sala sala) {
+        List<ParticipanteSala> ordenados = sala.getParticipantes().stream()
+            .sorted(Comparator.comparing(ParticipanteSala::getFechaIngreso))
+            .toList();
+        List<CrearPartidaRequest.Jugador> jugadores = new ArrayList<>();
+        for (int i = 0; i < ordenados.size(); i++) {
+            ParticipanteSala p = ordenados.get(i);
+            String nombre = p.getApodo() != null ? p.getApodo() : "Jugador " + (i + 1);
+            jugadores.add(new CrearPartidaRequest.Jugador(p.getUsuarioId().toString(), nombre));
+        }
+        return new CrearPartidaRequest(sala.getId().toString(), sala.getModoJuego().name(), jugadores);
+    }
+
+    private String limpiarApodo(String apodo) {
+        if (apodo == null || apodo.isBlank()) return null;
+        return apodo.trim();
+    }
+
     private Sala buscarSala(UUID salaId) {
         return salaRepository.findById(salaId)
             .orElseThrow(() -> new RecursoNoEncontradoException("La sala no existe"));
@@ -164,12 +191,13 @@ public class SalaService {
                 + minimoJugadores(modo) + " y " + maximoJugadores(modo));
     }
 
-    // TODO: ajustar con las reglas definidas por el equipo para cada modo
+    // SOLO: 3 jugadores según las reglas del juego.
+    // SIXSEVEN y STOP99: de 2 a 4, que es lo que acepta el Game Engine (GameRules.max_players = 4).
     private int minimoJugadores(ModoJuego modo) {
         return switch (modo) { case SOLO -> 3; case SIXSEVEN, STOP99 -> 2; };
     }
     private int maximoJugadores(ModoJuego modo) {
-        return switch (modo) { case SOLO -> 3; case SIXSEVEN, STOP99 -> 6; };
+        return switch (modo) { case SOLO -> 3; case SIXSEVEN, STOP99 -> 4; };
     }
 
     private String generarCodigoUnico() {

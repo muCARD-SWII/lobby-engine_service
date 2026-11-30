@@ -3,6 +3,7 @@ import java.util.UUID;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public class UnirseSalaDTO {
 
@@ -11,6 +12,9 @@ public class UnirseSalaDTO {
 
     @NotNull(message = "El identificador del usuario es obligatorio")
     private UUID usuarioId;
+
+    @Size(max = 20, message = "El apodo puede tener máximo 20 caracteres")
+    private String apodo;   // opcional: nombre que verán los demás jugadores
 
     public UnirseSalaDTO() {
     }
@@ -29,6 +33,14 @@ public class UnirseSalaDTO {
 
     public void setUsuarioId(UUID usuarioId) {
         this.usuarioId = usuarioId;
+    }
+
+    public String getApodo() {
+        return apodo;
+    }
+
+    public void setApodo(String apodo) {
+        this.apodo = apodo;
     }
 }
 

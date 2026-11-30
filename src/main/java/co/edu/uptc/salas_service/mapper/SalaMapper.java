@@ -38,6 +38,7 @@ public class SalaMapper {
             ParticipanteSala participante) {
         return new ParticipanteRespuestaDTO(
             participante.getUsuarioId(),
+            participante.getApodo(),
             participante.isListo(),
             participante.getFechaIngreso()
         );

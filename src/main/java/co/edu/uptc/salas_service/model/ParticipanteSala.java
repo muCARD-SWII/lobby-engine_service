@@ -38,6 +38,9 @@ public class ParticipanteSala {
     @Column(name = "usuario_id", nullable = false)
     private UUID usuarioId;
 
+    @Column(length = 20)
+    private String apodo;   // opcional: nombre visible del jugador (nickname de Identity)
+
     @Column(nullable = false)
     private boolean listo = false;
 
@@ -72,6 +75,14 @@ public class ParticipanteSala {
 
     public void setUsuarioId(UUID usuarioId) {
         this.usuarioId = usuarioId;
+    }
+
+    public String getApodo() {
+        return apodo;
+    }
+
+    public void setApodo(String apodo) {
+        this.apodo = apodo;
     }
 
     public boolean isListo() {

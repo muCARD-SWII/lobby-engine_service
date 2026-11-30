@@ -29,6 +29,11 @@ public class GlobalExceptionHandler {
         return construir(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
+    @ExceptionHandler(MotorJuegoException.class)
+    public ResponseEntity<ErrorRespuestaDTO> motorJuego(MotorJuegoException ex) {
+        return construir(ex.getStatus(), ex.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorRespuestaDTO> validacion(MethodArgumentNotValidException ex) {
         String mensaje = ex.getBindingResult().getFieldErrors().stream()

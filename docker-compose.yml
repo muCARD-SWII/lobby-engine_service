@@ -36,6 +36,11 @@ services:
       SPRING_DATASOURCE_PASSWORD: laussj2433
       SPRING_APPLICATION_NAME: salas-service
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      # Game Engine: por defecto el que corre en tu máquina (uvicorn en el puerto 8000)
+      GAME_ENGINE_URL: ${GAME_ENGINE_URL:-http://host.docker.internal:8000}
+      GAME_ENGINE_INTERNAL_KEY: ${GAME_ENGINE_INTERNAL_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8082:8082"
     networks:
