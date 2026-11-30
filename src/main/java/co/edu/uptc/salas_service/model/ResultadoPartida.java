@@ -52,6 +52,10 @@ public class ResultadoPartida {
     @Column(nullable = false)
     private boolean gano;
 
+    /** Abandonó la partida (cuenta como derrota). Con valor por defecto para filas anteriores. */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean abandono;
+
     /** Puntaje final (solo SixSeven). */
     private Integer puntaje;
 
@@ -63,6 +67,11 @@ public class ResultadoPartida {
 
     public ResultadoPartida(UUID partidaId, UUID usuarioId, ModoJuego modoJuego, int posicion,
                             int totalJugadores, Integer puntaje, Instant fechaFin) {
+        this(partidaId, usuarioId, modoJuego, posicion, totalJugadores, puntaje, fechaFin, false);
+    }
+
+    public ResultadoPartida(UUID partidaId, UUID usuarioId, ModoJuego modoJuego, int posicion,
+                            int totalJugadores, Integer puntaje, Instant fechaFin, boolean abandono) {
         this.partidaId = partidaId;
         this.usuarioId = usuarioId;
         this.modoJuego = modoJuego;
@@ -71,6 +80,7 @@ public class ResultadoPartida {
         this.gano = posicion == 1;
         this.puntaje = puntaje;
         this.fechaFin = fechaFin;
+        this.abandono = abandono;
     }
 
     public UUID getId() { return id; }
@@ -80,6 +90,7 @@ public class ResultadoPartida {
     public int getPosicion() { return posicion; }
     public int getTotalJugadores() { return totalJugadores; }
     public boolean isGano() { return gano; }
+    public boolean isAbandono() { return abandono; }
     public Integer getPuntaje() { return puntaje; }
     public Instant getFechaFin() { return fechaFin; }
 }

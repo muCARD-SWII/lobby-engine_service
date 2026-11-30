@@ -22,7 +22,9 @@ import org.springframework.data.domain.Pageable;
 import co.edu.uptc.salas_service.dto.EstadisticasDTO;
 import co.edu.uptc.salas_service.dto.EstadisticasModoDTO;
 import co.edu.uptc.salas_service.enums.ModoJuego;
+import co.edu.uptc.salas_service.model.AbandonoPartida;
 import co.edu.uptc.salas_service.model.ResultadoPartida;
+import co.edu.uptc.salas_service.repository.AbandonoPartidaRepository;
 import co.edu.uptc.salas_service.repository.ResultadoPartidaRepository;
 import co.edu.uptc.salas_service.service.EstadisticaService.ResultadoJugador;
 
@@ -32,12 +34,14 @@ class EstadisticaServiceTest {
     private final Instant inicio = Instant.parse("2026-11-30T10:00:00Z");
 
     private ResultadoPartidaRepository repository;
+    private AbandonoPartidaRepository abandonos;
     private EstadisticaService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(ResultadoPartidaRepository.class);
-        service = new EstadisticaService(repository);
+        abandonos = mock(AbandonoPartidaRepository.class);
+        service = new EstadisticaService(repository, abandonos);
     }
 
     /** Partidas en orden cronológico: 'V' = victoria, 'D' = derrota. */
@@ -84,16 +88,17 @@ class EstadisticaServiceTest {
     }
 
     @Test
-    void separaLasEstadisticasPorModo() {
-        when(repository.findByUsuarioIdOrderByFechaFinAscIdAsc(jugador)).thenReturn(
-            partidas("VDV", ModoJuego.SOLO, ModoJuego.SOLO, ModoJuego.SIXSEVEN));
+    void separaLasEstadisticasYRachasPorModo() {
+        // Cronológico: Solo V, Solo D, SixSeven V, Solo V, Solo V, SixSeven D
+        when(repository.findByUsuarioIdOrderByFechaFinAscIdAsc(jugador)).thenReturn(partidas("VDVVVD",
+            ModoJuego.SOLO, ModoJuego.SOLO, ModoJuego.SIXSEVEN, ModoJuego.SOLO, ModoJuego.SOLO, ModoJuego.SIXSEVEN));
 
         List<EstadisticasModoDTO> porModo = service.estadisticas(jugador).porModo();
 
         assertThat(porModo).containsExactly(
-            new EstadisticasModoDTO(ModoJuego.SOLO, 2, 1, 50),
-            new EstadisticasModoDTO(ModoJuego.SIXSEVEN, 1, 1, 100),
-            new EstadisticasModoDTO(ModoJuego.STOP99, 0, 0, 0));
+            new EstadisticasModoDTO(ModoJuego.SOLO, 4, 3, 1, 75, 2, 2),
+            new EstadisticasModoDTO(ModoJuego.SIXSEVEN, 2, 1, 1, 50, 0, 1),
+            new EstadisticasModoDTO(ModoJuego.STOP99, 0, 0, 0, 0, 0, 0));
     }
 
     @Test
@@ -129,13 +134,48 @@ class EstadisticaServiceTest {
     }
 
     @Test
+    void unAbandonoQuedaMarcadoEnElResultadoYCuentaComoDerrota() {
+        UUID partida = UUID.randomUUID();
+        when(abandonos.existsByPartidaIdAndUsuarioId(partida, jugador)).thenReturn(true);
+
+        service.registrarResultados(partida, ModoJuego.STOP99, inicio, List.of(new ResultadoJugador(jugador, 2, null)));
+
+        ArgumentCaptor<ResultadoPartida> captor = ArgumentCaptor.forClass(ResultadoPartida.class);
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().isAbandono()).isTrue();
+        assertThat(captor.getValue().isGano()).isFalse();
+    }
+
+    @Test
+    void registrarAbandonoNoDuplica() {
+        UUID partida = UUID.randomUUID();
+        when(abandonos.existsByPartidaIdAndUsuarioId(partida, jugador)).thenReturn(false, true);
+
+        service.registrarAbandono(partida, jugador);
+        service.registrarAbandono(partida, jugador);
+
+        verify(abandonos, times(1)).save(any(AbandonoPartida.class));
+    }
+
+    @Test
+    void elHistorialSePuedeFiltrarPorModo() {
+        when(repository.findByUsuarioIdAndModoJuegoOrderByFechaFinDescIdDesc(eq(jugador), eq(ModoJuego.SOLO), any()))
+            .thenReturn(partidas("V", ModoJuego.SOLO));
+
+        assertThat(service.historial(jugador, ModoJuego.SOLO, 10))
+            .singleElement()
+            .satisfies(p -> assertThat(p.modoJuego()).isEqualTo(ModoJuego.SOLO));
+        verify(repository, never()).findByUsuarioIdOrderByFechaFinDescIdDesc(any(), any());
+    }
+
+    @Test
     void elHistorialLimitaLaCantidadDePartidas() {
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
         when(repository.findByUsuarioIdOrderByFechaFinDescIdDesc(eq(jugador), any())).thenReturn(List.of());
 
-        service.historial(jugador, null);
-        service.historial(jugador, 500);
-        service.historial(jugador, 0);
+        service.historial(jugador, null, null);
+        service.historial(jugador, null, 500);
+        service.historial(jugador, null, 0);
 
         verify(repository, times(3)).findByUsuarioIdOrderByFechaFinDescIdDesc(eq(jugador), captor.capture());
         assertThat(captor.getAllValues()).extracting(Pageable::getPageSize).containsExactly(10, 50, 1);

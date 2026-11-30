@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 import co.edu.uptc.salas_service.dto.EstadisticasDTO;
 import co.edu.uptc.salas_service.dto.PartidaHistorialDTO;
+import co.edu.uptc.salas_service.enums.ModoJuego;
 import co.edu.uptc.salas_service.service.EstadisticaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,10 +31,11 @@ public class EstadisticaController {
         return ResponseEntity.ok(estadisticaService.estadisticas(usuarioId));
     }
 
-    @Operation(summary = "Últimas partidas terminadas de un jugador (limite: 1-50, por defecto 10)")
+    @Operation(summary = "Últimas partidas terminadas de un jugador, opcionalmente de un modo (limite: 1-50, por defecto 10)")
     @GetMapping("/{usuarioId}/historial")
     public ResponseEntity<List<PartidaHistorialDTO>> historial(@PathVariable UUID usuarioId,
+                                                               @RequestParam(required = false) ModoJuego modo,
                                                                @RequestParam(required = false) Integer limite) {
-        return ResponseEntity.ok(estadisticaService.historial(usuarioId, limite));
+        return ResponseEntity.ok(estadisticaService.historial(usuarioId, modo, limite));
     }
 }

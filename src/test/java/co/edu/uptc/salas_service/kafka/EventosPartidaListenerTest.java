@@ -58,17 +58,19 @@ class EventosPartidaListenerTest {
     }
 
     @Test
-    void playerAbandonedLiberaAlJugador() {
+    void playerAbandonedAnotaElAbandonoYLiberaAlJugador() {
         listener.alRecibir(evento("PlayerAbandoned", "{\"playerId\":\"%s\"}".formatted(jugador)));
 
+        verify(estadisticaService).registrarAbandono(salaId, jugador);
         verify(salaService).liberarJugador(salaId, jugador);
     }
 
     @Test
-    void playerEliminatedLiberaAlJugador() {
+    void playerEliminatedLiberaAlJugadorSinContarloComoAbandono() {
         listener.alRecibir(evento("PlayerEliminated", "{\"playerId\":\"%s\",\"reason\":\"OVER_99\"}".formatted(jugador)));
 
         verify(salaService).liberarJugador(salaId, jugador);
+        verifyNoInteractions(estadisticaService);
     }
 
     @Test

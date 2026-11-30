@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import co.edu.uptc.salas_service.enums.ModoJuego;
 import co.edu.uptc.salas_service.model.ResultadoPartida;
 
 public interface ResultadoPartidaRepository extends JpaRepository<ResultadoPartida, UUID> {
@@ -17,4 +18,8 @@ public interface ResultadoPartidaRepository extends JpaRepository<ResultadoParti
 
     /** Últimas partidas del jugador (historial). */
     List<ResultadoPartida> findByUsuarioIdOrderByFechaFinDescIdDesc(UUID usuarioId, Pageable pageable);
+
+    /** Últimas partidas del jugador en un modo de juego. */
+    List<ResultadoPartida> findByUsuarioIdAndModoJuegoOrderByFechaFinDescIdDesc(UUID usuarioId, ModoJuego modoJuego,
+                                                                                Pageable pageable);
 }

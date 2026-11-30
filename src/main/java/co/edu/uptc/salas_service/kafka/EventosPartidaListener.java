@@ -25,7 +25,8 @@ import tools.jackson.databind.ObjectMapper;
  *
  *  - GameFinished:     se guardan los resultados de cada jugador (estadísticas) y la sala pasa
  *                      a FINALIZADA (sus jugadores quedan libres para otra sala).
- *  - PlayerAbandoned:  el jugador que abandonó queda libre aunque la partida siga.
+ *  - PlayerAbandoned:  el jugador que abandonó queda libre aunque la partida siga, y se anota
+ *                      el abandono para su historial (cuenta como derrota).
  *  - PlayerEliminated: el jugador eliminado (Stop99) queda libre aunque la partida siga.
  *
  * Kafka puede entregar un evento más de una vez: las operaciones son idempotentes
@@ -79,6 +80,7 @@ public class EventosPartidaListener {
             case "PlayerAbandoned", "PlayerEliminated" -> {
                 UUID usuarioId = evento.payload() == null ? null : aUuid(evento.payload().playerId());
                 if (usuarioId == null) return;
+                if ("PlayerAbandoned".equals(evento.type())) estadisticaService.registrarAbandono(salaId, usuarioId);
                 salaService.liberarJugador(salaId, usuarioId);
                 log.info("{}: jugador {} liberado de la sala {} (evento {})",
                     evento.type(), usuarioId, salaId, evento.eventId());
