@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import co.edu.uptc.salas_service.client.GameEngineClient;
 import co.edu.uptc.salas_service.dto.*;
 import co.edu.uptc.salas_service.enums.EstadoSala;
 import co.edu.uptc.salas_service.enums.ModoJuego;
@@ -30,14 +31,17 @@ public class SalaService {
     private final SalaRepository salaRepository;
     private final ParticipanteRepository participanteRepository;
     private final SalaMapper salaMapper;
+    private final GameEngineClient gameEngineClient;
     private final SecureRandom random = new SecureRandom();
 
     public SalaService(SalaRepository salaRepository,
                        ParticipanteRepository participanteRepository,
-                       SalaMapper salaMapper) {
+                       SalaMapper salaMapper,
+                       GameEngineClient gameEngineClient) {
         this.salaRepository = salaRepository;
         this.participanteRepository = participanteRepository;
         this.salaMapper = salaMapper;
+        this.gameEngineClient = gameEngineClient;
     }
 
     @Transactional
@@ -114,11 +118,12 @@ public class SalaService {
         if (sala.getParticipantes().stream().anyMatch(p -> !p.isListo()))
             throw new ReglaNegocioException("Todos los jugadores deben estar listos");
 
-        sala.setEstado(EstadoSala.EN_CURSO);
+        // Crea la partida en el Game Engine (gameId = id de la sala). Si falla, lanza
+        // JuegoNoDisponibleException (503) y la transacción se revierte: la sala sigue
+        // en ESPERANDO y el creador puede volver a intentarlo (el Game Engine es idempotente).
+        gameEngineClient.crearPartida(sala);
 
-        // TODO: cuando exista el microservicio de juego, invocarlo POR NOMBRE DE EUREKA
-        // (inyecta RestTemplate en el constructor):
-        // restTemplate.postForObject("http://JUEGO-SERVICE/juego/crearPartida", payload, Void.class);
+        sala.setEstado(EstadoSala.EN_CURSO);
 
         return salaMapper.toResponseDTO(sala);
     }
