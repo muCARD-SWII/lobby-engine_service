@@ -53,7 +53,7 @@ volumes:
   postgres_salas_data:
 
 networks:
-  mucard-network:
+  mucard-net:
     external: true
     # Misma red que crea el docker-compose de infraestructura (game-engine): ahí está Kafka (kafka:9092).
     name: mucard-net
