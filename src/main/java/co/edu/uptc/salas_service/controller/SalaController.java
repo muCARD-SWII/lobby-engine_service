@@ -63,11 +63,18 @@ public class SalaController {
         return ResponseEntity.ok(salaService.iniciarPartida(salaId, usuarioId));
     }
 
-    @Operation(summary = "Salir de una sala antes de que inicie")
+    @Operation(summary = "Salir de una sala (en espera o en curso)")
     @DeleteMapping("/salirSala/{salaId}")
     public ResponseEntity<Void> salirSala(@PathVariable UUID salaId,
                                           @RequestParam UUID usuarioId) {
         salaService.salirSala(salaId, usuarioId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Salir de la sala activa del usuario (en espera o en curso), sin indicar cuál")
+    @DeleteMapping("/salirSalaActiva")
+    public ResponseEntity<Void> salirSalaActiva(@RequestParam UUID usuarioId) {
+        salaService.salirDeSalaActiva(usuarioId);
         return ResponseEntity.noContent().build();
     }
 }

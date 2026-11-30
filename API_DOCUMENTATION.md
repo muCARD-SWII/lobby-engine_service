@@ -43,6 +43,7 @@ Ruta base: `/salas` (`controller/SalaController.java`).
 | PUT | `/salas/marcarListo/{salaId}` | Path `salaId`, query `usuarioId` (UUID) | `200` `SalaRespuestaDTO` | Marcarse como listo |
 | POST | `/salas/iniciarPartida/{salaId}` | Path `salaId`, query `usuarioId` (UUID) | `200` `SalaRespuestaDTO` | Iniciar la partida |
 | DELETE | `/salas/salirSala/{salaId}` | Path `salaId`, query `usuarioId` (UUID) | `204` sin cuerpo | Salir de la sala |
+| DELETE | `/salas/salirSalaActiva` | Query `usuarioId` (UUID) | `204` sin cuerpo | Salir de la sala activa del usuario, sin indicar cuál |
 
 Todas las peticiones con cuerpo usan `Content-Type: application/json`.
 
@@ -325,9 +326,10 @@ Host: localhost:8082
 
 ### 4.7 `DELETE /salas/salirSala/{salaId}?usuarioId={uuid}`
 
-Elimina al participante de la sala. Solo se permite mientras la sala está en `ESPERANDO`.
-- Si la sala queda vacía, **se elimina**.
-- Si sale el creador, el rol de creador pasa al participante con `fechaIngreso` más antigua.
+Elimina al participante de la sala. Se permite en `ESPERANDO` y en `EN_CURSO` (por ejemplo, si el
+jugador dejó la mesa sin que llegara el evento de Kafka).
+- Si una sala en `ESPERANDO` queda vacía, **se elimina**; si estaba `EN_CURSO`, queda `FINALIZADA`.
+- Si sale el creador de una sala en espera, el rol de creador pasa al participante con `fechaIngreso` más antigua.
 
 **Request**
 ```http
@@ -342,7 +344,15 @@ Host: localhost:8082
 |---|---|
 | 404 | `La sala no existe` |
 | 404 | `No perteneces a esta sala` |
-| 409 | `Solo puedes salir antes de que inicie la partida` |
+| 409 | `La partida de esta sala ya terminó` |
+
+### 4.7.1 `DELETE /salas/salirSalaActiva?usuarioId={uuid}`
+
+Saca al usuario de la sala activa (`ESPERANDO` o `EN_CURSO`) en la que esté, con las mismas reglas de
+`salirSala`, sin necesidad de conocer el id de la sala. Sirve para recuperarse del error
+`El usuario ya está en una sala activa`. Si no está en ninguna sala, no hace nada.
+
+**Response `204 No Content`** (sin cuerpo).
 
 ---
 

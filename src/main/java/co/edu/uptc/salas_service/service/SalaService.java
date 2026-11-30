@@ -131,27 +131,34 @@ public class SalaService {
         return salaMapper.toResponseDTO(sala);
     }
 
+    /**
+     * El jugador sale de la sala. En ESPERANDO es la salida normal de la sala de espera; en EN_CURSO
+     * cubre al jugador que dejó la mesa sin que llegara el evento de Kafka (p. ej. la mesa no pudo
+     * conectarse), para que no quede atrapado en una sala que nunca termina.
+     */
     @Transactional
     public void salirSala(UUID salaId, UUID usuarioId) {
         Sala sala = buscarSala(salaId);
-        if (sala.getEstado() != EstadoSala.ESPERANDO)
-            throw new ReglaNegocioException("Solo puedes salir antes de que inicie la partida");
+        if (!ESTADOS_ACTIVOS.contains(sala.getEstado()))
+            throw new ReglaNegocioException("La partida de esta sala ya terminó");
 
-        ParticipanteSala participante = participanteRepository
-            .findBySalaIdAndUsuarioId(salaId, usuarioId)
+        ParticipanteSala participante = sala.getParticipantes().stream()
+            .filter(p -> p.getUsuarioId().equals(usuarioId))
+            .findFirst()
             .orElseThrow(() -> new RecursoNoEncontradoException("No perteneces a esta sala"));
 
-        sala.eliminarParticipante(participante);      // orphanRemoval lo borra de la BD
+        quitarParticipante(sala, participante);
+    }
 
-        if (sala.getParticipantes().isEmpty()) {
-            salaRepository.delete(sala);              // sala vacía: se elimina
-        } else if (sala.getCreadorId().equals(usuarioId)) {
-            // el creador se fue: el rol pasa al participante más antiguo
-            UUID nuevoCreador = sala.getParticipantes().stream()
-                .min(Comparator.comparing(ParticipanteSala::getFechaIngreso))
-                .get().getUsuarioId();
-            sala.setCreadorId(nuevoCreador);
-        }
+    /**
+     * Saca al jugador de la sala activa (ESPERANDO o EN_CURSO) en la que esté, sin necesidad de
+     * conocer su id. Sirve para recuperarse de "El usuario ya está en una sala activa" cuando el
+     * cliente ya no recuerda en qué sala estaba. Idempotente: si no está en ninguna, no hace nada.
+     */
+    @Transactional
+    public void salirDeSalaActiva(UUID usuarioId) {
+        participanteRepository.findByUsuarioIdAndSala_EstadoIn(usuarioId, ESTADOS_ACTIVOS)
+            .forEach(p -> quitarParticipante(p.getSala(), p));
     }
 
     /**
@@ -185,6 +192,26 @@ public class SalaService {
     }
 
     // ---------- métodos privados ----------
+
+    /**
+     * Quita al participante (orphanRemoval lo borra de la BD).
+     * Sala vacía: si no había iniciado se elimina; si estaba en curso queda FINALIZADA.
+     * Si se fue el creador de una sala en espera, el rol pasa al participante más antiguo.
+     */
+    private void quitarParticipante(Sala sala, ParticipanteSala participante) {
+        sala.eliminarParticipante(participante);
+
+        if (sala.getParticipantes().isEmpty()) {
+            if (sala.getEstado() == EstadoSala.ESPERANDO) salaRepository.delete(sala);
+            else sala.setEstado(EstadoSala.FINALIZADA);
+        } else if (sala.getEstado() == EstadoSala.ESPERANDO
+                && sala.getCreadorId().equals(participante.getUsuarioId())) {
+            UUID nuevoCreador = sala.getParticipantes().stream()
+                .min(Comparator.comparing(ParticipanteSala::getFechaIngreso))
+                .get().getUsuarioId();
+            sala.setCreadorId(nuevoCreador);
+        }
+    }
 
     /** Datos de la partida para el Game Engine: jugadores en orden de llegada (el creador abre). */
     private CrearPartidaRequest construirPartida(Sala sala) {

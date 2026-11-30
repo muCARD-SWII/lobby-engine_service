@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -39,6 +40,7 @@ class SalaServiceTest {
     private final UUID salaId = UUID.randomUUID();
 
     private SalaRepository salaRepository;
+    private ParticipanteRepository participanteRepository;
     private GameEngineClient gameEngineClient;
     private SalaService service;
 
@@ -46,7 +48,8 @@ class SalaServiceTest {
     void setUp() {
         salaRepository = mock(SalaRepository.class);
         gameEngineClient = mock(GameEngineClient.class);
-        service = new SalaService(salaRepository, mock(ParticipanteRepository.class), new SalaMapper(), gameEngineClient);
+        participanteRepository = mock(ParticipanteRepository.class);
+        service = new SalaService(salaRepository, participanteRepository, new SalaMapper(), gameEngineClient);
     }
 
     private ParticipanteSala participante(UUID usuarioId, String apodo, boolean listo, LocalDateTime ingreso) {
@@ -165,5 +168,59 @@ class SalaServiceTest {
         service.liberarJugador(salaId, invitado);
 
         assertThat(sala.getParticipantes()).hasSize(2);
+    }
+
+    @Test
+    void salirDeUnaSalaEnCursoQuitaAlJugador() {
+        Sala sala = salaListaParaIniciar();
+        sala.setEstado(EstadoSala.EN_CURSO);
+
+        service.salirSala(salaId, invitado);
+
+        assertThat(sala.getParticipantes()).extracting(ParticipanteSala::getUsuarioId).containsExactly(creador);
+        assertThat(sala.getEstado()).isEqualTo(EstadoSala.EN_CURSO);
+    }
+
+    @Test
+    void siElUltimoJugadorSaleDeUnaSalaEnCursoQuedaFinalizada() {
+        Sala sala = salaListaParaIniciar();
+        sala.setEstado(EstadoSala.EN_CURSO);
+
+        service.salirSala(salaId, invitado);
+        service.salirSala(salaId, creador);
+
+        assertThat(sala.getParticipantes()).isEmpty();
+        assertThat(sala.getEstado()).isEqualTo(EstadoSala.FINALIZADA);
+        verify(salaRepository, never()).delete(any());
+    }
+
+    @Test
+    void siElCreadorSaleDeLaSalaDeEsperaElRolPasaAlMasAntiguo() {
+        Sala sala = salaListaParaIniciar();
+
+        service.salirSala(salaId, creador);
+
+        assertThat(sala.getCreadorId()).isEqualTo(invitado);
+    }
+
+    @Test
+    void noSePuedeSalirDeUnaSalaFinalizada() {
+        Sala sala = salaListaParaIniciar();
+        sala.setEstado(EstadoSala.FINALIZADA);
+
+        assertThatThrownBy(() -> service.salirSala(salaId, invitado)).isInstanceOf(ReglaNegocioException.class);
+    }
+
+    @Test
+    void salirDeSalaActivaSacaAlJugadorSinConocerLaSala() {
+        Sala sala = salaListaParaIniciar();
+        sala.setEstado(EstadoSala.EN_CURSO);
+        ParticipanteSala yo = sala.getParticipantes().stream()
+            .filter(p -> p.getUsuarioId().equals(invitado)).findFirst().get();
+        when(participanteRepository.findByUsuarioIdAndSala_EstadoIn(any(), any())).thenReturn(List.of(yo));
+
+        service.salirDeSalaActiva(invitado);
+
+        assertThat(sala.getParticipantes()).extracting(ParticipanteSala::getUsuarioId).containsExactly(creador);
     }
 }

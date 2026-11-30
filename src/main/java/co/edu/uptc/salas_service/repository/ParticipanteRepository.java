@@ -23,6 +23,8 @@ public interface ParticipanteRepository extends JpaRepository<ParticipanteSala, 
         UUID salaId,
         UUID usuarioId
     );
+    List<ParticipanteSala> findByUsuarioIdAndSala_EstadoIn(UUID usuarioId, Collection<EstadoSala> estados);
+
     boolean existsByUsuarioIdAndSala_EstadoIn(UUID usuarioId, Collection<EstadoSala> estados);
 
     long countBySalaId(UUID salaId);
