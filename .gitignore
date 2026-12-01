@@ -32,4 +32,9 @@ build/
 ### VS Code ###
 .vscode/
 
+*.log
+
+# Secretos y configuración local
+.env
+
 .env
