@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.*;
 import co.edu.uptc.salas_service.dto.*;
 import co.edu.uptc.salas_service.service.SalaService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -26,6 +28,10 @@ public class SalaController {
     }
 
     @Operation(summary = "Crear una sala (el creador entra automáticamente)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Sala creada"),
+        @ApiResponse(responseCode = "400", description = "Datos inválidos")
+    })
     @PostMapping("/crearSala")
     public ResponseEntity<SalaRespuestaDTO> crearSala(@Valid @RequestBody CrearSalaDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(salaService.crearSala(dto));
