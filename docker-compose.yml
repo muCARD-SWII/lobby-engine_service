@@ -37,21 +37,17 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8082:8082"
+    env_file:
+      - .env
     environment:
-      SPRING_APPLICATION_NAME: salas-service
+      # Estos se sobrescriben dentro de la red de Docker (nombres de servicio fijos)
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-salas:5432/sala_service
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      # Eureka no existe en este entorno
-      EUREKA_CLIENT_ENABLED: "false"
-      # Dentro de la red de Docker estos nombres son fijos (no se toman del .env)
       GAME_ENGINE_URL: http://game-engine:8000
-      GAME_ENGINE_INTERNAL_KEY: ${GAME_ENGINE_INTERNAL_KEY:-}
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EUREKA_CLIENT_ENABLED: "false"
     depends_on:
       postgres-salas:
         condition: service_healthy
-
 volumes:
   postgres_salas_data:
 
