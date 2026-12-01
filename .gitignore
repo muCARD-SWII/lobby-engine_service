@@ -36,5 +36,3 @@ build/
 
 # Secretos y configuración local
 .env
-
-.env
